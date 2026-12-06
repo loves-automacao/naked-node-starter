@@ -9,52 +9,37 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as DashboardRouteImport } from './routes/_dashboard'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as DashboardTemplatesRouteImport } from './routes/_dashboard.templates'
-import { Route as DashboardSettingsRouteImport } from './routes/_dashboard.settings'
-import { Route as DashboardLogsRouteImport } from './routes/_dashboard.logs'
-import { Route as DashboardHelpRouteImport } from './routes/_dashboard.help'
-import { Route as DashboardDashboardRouteImport } from './routes/_dashboard.dashboard'
+import { Route as DashboardRouteImport } from './routes/_dashboard'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardAutomationsRouteImport } from './routes/_dashboard.automations'
-import { Route as ApiDebugZernioRouteImport } from './routes/api.debug.zernio'
+import { Route as DashboardDashboardRouteImport } from './routes/_dashboard.dashboard'
+import { Route as DashboardHelpRouteImport } from './routes/_dashboard.help'
+import { Route as DashboardLogsRouteImport } from './routes/_dashboard.logs'
+import { Route as DashboardSettingsRouteImport } from './routes/_dashboard.settings'
+import { Route as DashboardTemplatesRouteImport } from './routes/_dashboard.templates'
 import { Route as DashboardAutomationsNewRouteImport } from './routes/_dashboard.automations_.new'
-import { Route as ApiWebhooksZernioTokenRouteImport } from './routes/api.webhooks.zernio.$token'
+import { Route as ApiDebugZernioRouteImport } from './routes/api.debug.zernio'
 import { Route as DashboardAutomationsIdEditRouteImport } from './routes/_dashboard.automations_.$id.edit'
+import { Route as ApiWebhooksZernioTokenRouteImport } from './routes/api.webhooks.zernio.$token'
 
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/_dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardTemplatesRoute = DashboardTemplatesRouteImport.update({
-  id: '/templates',
-  path: '/templates',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardLogsRoute = DashboardLogsRouteImport.update({
-  id: '/logs',
-  path: '/logs',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardHelpRoute = DashboardHelpRouteImport.update({
-  id: '/help',
-  path: '/help',
+const DashboardAutomationsRoute = DashboardAutomationsRouteImport.update({
+  id: '/automations',
+  path: '/automations',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardDashboardRoute = DashboardDashboardRouteImport.update({
@@ -62,24 +47,34 @@ const DashboardDashboardRoute = DashboardDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => DashboardRoute,
 } as any)
-const DashboardAutomationsRoute = DashboardAutomationsRouteImport.update({
-  id: '/automations',
-  path: '/automations',
+const DashboardHelpRoute = DashboardHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => DashboardRoute,
 } as any)
-const ApiDebugZernioRoute = ApiDebugZernioRouteImport.update({
-  id: '/api/debug/zernio',
-  path: '/api/debug/zernio',
-  getParentRoute: () => rootRouteImport,
+const DashboardLogsRoute = DashboardLogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardTemplatesRoute = DashboardTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardAutomationsNewRoute = DashboardAutomationsNewRouteImport.update({
   id: '/automations_/new',
   path: '/automations/new',
   getParentRoute: () => DashboardRoute,
 } as any)
-const ApiWebhooksZernioTokenRoute = ApiWebhooksZernioTokenRouteImport.update({
-  id: '/api/webhooks/zernio/$token',
-  path: '/api/webhooks/zernio/$token',
+const ApiDebugZernioRoute = ApiDebugZernioRouteImport.update({
+  id: '/api/debug/zernio',
+  path: '/api/debug/zernio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardAutomationsIdEditRoute =
@@ -88,6 +83,11 @@ const DashboardAutomationsIdEditRoute =
     path: '/automations/$id/edit',
     getParentRoute: () => DashboardRoute,
   } as any)
+const ApiWebhooksZernioTokenRoute = ApiWebhooksZernioTokenRouteImport.update({
+  id: '/api/webhooks/zernio/$token',
+  path: '/api/webhooks/zernio/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -189,11 +189,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_dashboard': {
@@ -203,39 +203,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_dashboard/templates': {
-      id: '/_dashboard/templates'
-      path: '/templates'
-      fullPath: '/templates'
-      preLoaderRoute: typeof DashboardTemplatesRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/_dashboard/settings': {
-      id: '/_dashboard/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof DashboardSettingsRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/_dashboard/logs': {
-      id: '/_dashboard/logs'
-      path: '/logs'
-      fullPath: '/logs'
-      preLoaderRoute: typeof DashboardLogsRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/_dashboard/help': {
-      id: '/_dashboard/help'
-      path: '/help'
-      fullPath: '/help'
-      preLoaderRoute: typeof DashboardHelpRouteImport
+    '/_dashboard/automations': {
+      id: '/_dashboard/automations'
+      path: '/automations'
+      fullPath: '/automations'
+      preLoaderRoute: typeof DashboardAutomationsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/_dashboard/dashboard': {
@@ -245,11 +224,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardDashboardRouteImport
       parentRoute: typeof DashboardRoute
     }
-    '/_dashboard/automations': {
-      id: '/_dashboard/automations'
-      path: '/automations'
-      fullPath: '/automations'
-      preLoaderRoute: typeof DashboardAutomationsRouteImport
+    '/_dashboard/help': {
+      id: '/_dashboard/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof DashboardHelpRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/logs': {
+      id: '/_dashboard/logs'
+      path: '/logs'
+      fullPath: '/logs'
+      preLoaderRoute: typeof DashboardLogsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/settings': {
+      id: '/_dashboard/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof DashboardSettingsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/templates': {
+      id: '/_dashboard/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof DashboardTemplatesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/automations_/new': {
+      id: '/_dashboard/automations_/new'
+      path: '/automations/new'
+      fullPath: '/automations/new'
+      preLoaderRoute: typeof DashboardAutomationsNewRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/api/debug/zernio': {
@@ -259,11 +266,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDebugZernioRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_dashboard/automations_/new': {
-      id: '/_dashboard/automations_/new'
-      path: '/automations/new'
-      fullPath: '/automations/new'
-      preLoaderRoute: typeof DashboardAutomationsNewRouteImport
+    '/_dashboard/automations_/$id/edit': {
+      id: '/_dashboard/automations_/$id/edit'
+      path: '/automations/$id/edit'
+      fullPath: '/automations/$id/edit'
+      preLoaderRoute: typeof DashboardAutomationsIdEditRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/api/webhooks/zernio/$token': {
@@ -272,13 +279,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/webhooks/zernio/$token'
       preLoaderRoute: typeof ApiWebhooksZernioTokenRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_dashboard/automations_/$id/edit': {
-      id: '/_dashboard/automations_/$id/edit'
-      path: '/automations/$id/edit'
-      fullPath: '/automations/$id/edit'
-      preLoaderRoute: typeof DashboardAutomationsIdEditRouteImport
-      parentRoute: typeof DashboardRoute
     }
   }
 }
