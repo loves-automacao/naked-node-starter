@@ -100,8 +100,11 @@ function HelpPage() {
                 <li>
                   InstaReply identifica a automação e envia a <em>private reply</em> (DM inicial)
                 </li>
-                <li>Em seguida, envia o follow-up com botões/quick replies</li>
-                <li>Se o usuário clicar em um botão, recebe a mensagem dedicada daquele botão</li>
+                <li>
+                  Em comentários, só a DM privada (texto) é enviada: o Instagram não permite outra
+                  mensagem até a pessoa responder
+                </li>
+                <li>Em DMs e respostas de story, a resposta pode ter botões/quick replies</li>
               </ol>
             </div>
           </Section>
@@ -165,7 +168,7 @@ function HelpPage() {
               />
               <Field
                 name="Follow-up"
-                desc="Segunda mensagem enviada após a inicial, normalmente com botões."
+                desc="Resposta com botões usada só em gatilhos de DM/story. Não é enviada em comentários."
               />
               <Field
                 name="Quick Replies"

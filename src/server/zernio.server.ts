@@ -168,7 +168,9 @@ export async function zernioSendPrivateReply(input: {
       accountId: input.accountId,
       message: input.message,
     },
-    timeoutMs: 7000,
+    // A Meta costuma demorar mais que 7s na private reply (vários timeouts nos logs).
+    // Não repetimos em caso de timeout: o Instagram só permite uma DM por comentário.
+    timeoutMs: 20000,
   });
 }
 

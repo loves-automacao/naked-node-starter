@@ -13,24 +13,40 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const [{ data: automations }, { count: todayCount }] = await Promise.all([
-      supabase
-        .from("automations")
-        .select("is_active,total_sent,total_failed")
-        .eq("user_id", userId),
-      supabase
-        .from("automation_logs")
-        .select("*", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .eq("status", "sent")
-        .gte("created_at", today.toISOString()),
-    ]);
+    // Taxa de sucesso considera só os últimos 30 dias, para refletir a situação atual
+    // (os contadores das automações somam o histórico inteiro, com falhas já corrigidas).
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    const [{ data: automations }, { count: todayCount }, { count: sent30 }, { count: failed30 }] =
+      await Promise.all([
+        supabase
+          .from("automations")
+          .select("is_active,total_sent,total_failed")
+          .eq("user_id", userId),
+        supabase
+          .from("automation_logs")
+          .select("*", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("status", "sent")
+          .gte("created_at", today.toISOString()),
+        supabase
+          .from("automation_logs")
+          .select("*", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("status", "sent")
+          .gte("created_at", since),
+        supabase
+          .from("automation_logs")
+          .select("*", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("status", "failed")
+          .gte("created_at", since),
+      ]);
 
     const all = automations ?? [];
     const totalSent = all.reduce((s, a) => s + (a.total_sent ?? 0), 0);
-    const totalFailed = all.reduce((s, a) => s + (a.total_failed ?? 0), 0);
-    const total = totalSent + totalFailed;
-    const successRate = total === 0 ? null : (totalSent / total) * 100;
+    const attempts30 = (sent30 ?? 0) + (failed30 ?? 0);
+    const successRate = attempts30 === 0 ? null : ((sent30 ?? 0) / attempts30) * 100;
     const activeAutomations = all.filter((a) => a.is_active).length;
 
     return {

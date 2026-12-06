@@ -3,13 +3,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptString } from "@/server/crypto.server";
+import { zernioSendPrivateReply, zernioSendConversationMessage } from "@/server/zernio.server";
+import { createStepLogger, type StepLogger } from "@/lib/step-logger.server";
 import {
-  zernioSendPrivateReply,
-  zernioFindConversationId,
-  zernioSendConversationMessage,
-} from "@/server/zernio.server";
-import { createStepLogger, parseZernioError, type StepLogger } from "@/lib/step-logger.server";
-import { getWebhookEventId, isWebhookBodyTooLarge, matchedKeyword } from "@/lib/webhook-rules";
+  getWebhookEventId,
+  isOwnAccountComment,
+  isWebhookBodyTooLarge,
+  automationHasPayload,
+  matchedKeyword,
+  postMatches,
+} from "@/lib/webhook-rules";
 import { enrollDelayedMessage } from "@/server/sequences.server";
 import { fetchWithTimeout } from "@/server/http.server";
 
@@ -18,8 +21,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Signature",
 };
-
-const sleep = (delayMs: number) => new Promise<void>((resolve) => setTimeout(resolve, delayMs));
 
 interface ZernioCommentEvent {
   sender?: { contactId?: string };
@@ -31,9 +32,9 @@ interface ZernioCommentEvent {
     platformPostId?: string;
     platform?: string;
     text?: string;
-    author?: { id?: string; username?: string };
+    author?: { id?: string; username?: string; isOwnAccount?: boolean };
   };
-  post?: { platformPostId?: string };
+  post?: { platformPostId?: string; permalink?: string | null };
   account?: { id?: string; platform?: string; username?: string };
   timestamp?: string;
 }
@@ -56,6 +57,7 @@ interface ZernioMessageEvent {
     };
   };
   account?: { id?: string; username?: string };
+  metadata?: { quickReplyPayload?: string; postbackPayload?: string; postbackTitle?: string };
   timestamp?: string;
 }
 
@@ -64,7 +66,7 @@ function friendlyZernioError(raw: string): string {
     return "Sua conta Zernio não tem o addon Inbox ativo. Ative-o em zernio.com (Configurações → Addons).";
   }
   if (raw.includes("timeout")) {
-    return `Zernio demorou para responder: ${raw}`;
+    return `Zernio demorou para responder (a DM pode ter sido entregue mesmo assim): ${raw}`;
   }
   return raw;
 }
@@ -271,7 +273,11 @@ async function handleMessageEvent({
   const msg = rawPayload.message!;
   const senderId = msg.sender?.id;
   const senderUsername = msg.sender?.username;
-  const payloadFromClick = msg.quickReply?.payload;
+  // A Zernio entrega o clique em `metadata` (quick reply ou botão postback).
+  const payloadFromClick =
+    rawPayload.metadata?.quickReplyPayload ??
+    rawPayload.metadata?.postbackPayload ??
+    msg.quickReply?.payload;
   const conversationId = msg.conversationId;
   // isFollower disponível em msg.sender?.instagramProfile?.isFollower — não usado no fluxo global.
 
@@ -349,9 +355,10 @@ async function handleMessageEvent({
       .eq("user_id", userId)
       .eq("is_active", true)
       .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(1);
-    const matching = autos?.[0];
+      .order("id", { ascending: false });
+    // Prefere a automação dona do botão clicado; senão, a mais recente.
+    const matching =
+      (autos ?? []).find((a) => automationHasPayload(a, payloadFromClick)) ?? autos?.[0];
     await findAuto.success({ extraContext: { automation_id: matching?.id ?? null } });
 
     const contentMessage =
@@ -444,7 +451,15 @@ async function handleMessageEvent({
     await send.success({ apiResponse: res });
     await updateLog(logId, { automation_id: matchingDm.id, message_sent: dmMessage });
     await incrementAutomationCounter(matchingDm.id, "sent");
-    await enrollDelayedMessage({ automation: matchingDm, apiKey, accountId: settings.zernio_account_id, participantId: senderId ?? '', contactId: msg.sender?.contactId ?? rawPayload.sender?.contactId ?? rawPayload.conversation?.contactId, logger });
+    await enrollDelayedMessage({
+      automation: matchingDm,
+      apiKey,
+      accountId: settings.zernio_account_id,
+      participantId: senderId ?? "",
+      contactId:
+        msg.sender?.contactId ?? rawPayload.sender?.contactId ?? rawPayload.conversation?.contactId,
+      logger,
+    });
     return finish(logger, logId, {
       status: "sent",
       responseBody: { action: "dm_trigger_sent" },
@@ -497,6 +512,16 @@ async function handleCommentEvent({
       responseBody: { ignored: "incomplete_comment" },
     });
   }
+  if (isOwnAccountComment(rawPayload)) {
+    // A Meta reenvia as respostas públicas da própria conta como comentário.
+    await validate.skip("Comentário feito pela própria conta — ignorado");
+    return finish(logger, logId, {
+      status: "skipped",
+      stoppedAtStep: "validate_comment",
+      error: "own_account_comment",
+      responseBody: { ignored: "own_account_comment" },
+    });
+  }
   await validate.success();
 
   const commentId = comment.commentId;
@@ -534,12 +559,13 @@ async function handleCommentEvent({
 
   const matchStep = await logger.step("match_automation", "Buscando automação compatível", {
     post_id: postId,
+    post_permalink: rawPayload.post?.permalink ?? null,
     comment_text: comment.text,
   });
+  const postRef = { platformPostId: postId, permalink: rawPayload.post?.permalink ?? null };
   let matchedKw: string | null = null;
   const matching = (autos ?? []).find((a) => {
-    const stored = a.instagram_post_id;
-    if (stored !== "*" && stored !== postId) return false;
+    if (!postMatches(a.instagram_post_id, postRef)) return false;
     if (a.keyword_filter_enabled) {
       const kw = matchedKeyword(comment.text, a.keywords ?? []);
       if (!kw) return false;
@@ -589,29 +615,10 @@ async function handleCommentEvent({
 
   const accountId = settings.zernio_account_id;
 
-  const parseJsonbArray = <T>(raw: unknown): T[] => {
-    if (Array.isArray(raw)) return raw as T[];
-    if (typeof raw === "string") {
-      try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
-    return [];
-  };
-
-  const quickReplies = parseJsonbArray<{ title: string; payload: string }>(matching.quick_replies);
-  const buttons = parseJsonbArray<{
-    type: string;
-    title: string;
-    payload?: string;
-    url?: string;
-  }>(matching.buttons);
-  const hasFollowup = !!matching.followup_message || quickReplies.length > 0 || buttons.length > 0;
-
-  // ── 1ª mensagem: private reply ──
+  // ── DM privada (somente texto) ──
+  // O Instagram não deixa a conta enviar outra mensagem depois da DM privada
+  // até a pessoa responder, e recusa botões para quem não segue a conta.
+  // Por isso, em comentários, enviamos só a DM privada em texto, igual para todos.
   let primarySent = false;
   let stoppedAt: string | null = null;
   let finalErr: string | null = null;
@@ -642,83 +649,6 @@ async function handleCommentEvent({
     await logger.info("private_reply_skipped", "Primeira DM não configurada — pulando");
   }
 
-  // ── follow-up ──
-  let followupSent = false;
-  if (primarySent && hasFollowup) {
-    const findConv = await logger.step("find_conversation", "Localizando conversa com o usuário", {
-      participant: fromId,
-    });
-    let conversationId: string | null = null;
-    try {
-      conversationId = await zernioFindConversationId({
-        apiKey,
-        accountId,
-        participantId: fromId,
-      });
-      if (!conversationId) {
-        // 2ª tentativa
-        await findConv.skip("Conversa ainda não indexada — tentando novamente");
-        await sleep(1_000);
-        const retry = await logger.step(
-          "find_conversation_retry",
-          "Retentando localizar a conversa",
-        );
-        try {
-          conversationId = await zernioFindConversationId({
-            apiKey,
-            accountId,
-            participantId: fromId,
-          });
-          if (conversationId) {
-            await retry.success({ extraContext: { conversation_id: conversationId } });
-          } else {
-            await retry.fail(new Error("Conversation not found after retry"));
-            stoppedAt = "find_conversation";
-            finalErr = "Conversation not found — Instagram ainda não abriu a janela de 24h";
-          }
-        } catch (e) {
-          const p = await retry.fail(e);
-          stoppedAt = "find_conversation";
-          finalErr = friendlyZernioError(p.message);
-        }
-      } else {
-        await findConv.success({ extraContext: { conversation_id: conversationId } });
-      }
-    } catch (e) {
-      const p = await findConv.fail(e);
-      stoppedAt = "find_conversation";
-      finalErr = friendlyZernioError(p.message);
-    }
-
-    if (conversationId && !stoppedAt) {
-      // O private reply abre a conversa de forma assíncrona no Instagram.
-      // Esta janela evita que o follow-up concorra com a primeira resposta.
-      await sleep(750);
-      const s = await logger.step("followup", "Enviando follow-up (2ª mensagem)", {
-        conversation_id: conversationId,
-        quick_replies: quickReplies.length,
-        buttons: buttons.length,
-        has_message: !!matching.followup_message,
-      });
-      try {
-        const res = await zernioSendConversationMessage({
-          apiKey,
-          accountId,
-          conversationId,
-          message: matching.followup_message || matching.custom_message,
-          quickReplies: quickReplies.length > 0 ? quickReplies : undefined,
-          buttons: buttons.length > 0 ? buttons : undefined,
-        });
-        await s.success({ apiResponse: res });
-        followupSent = true;
-      } catch (e) {
-        const p = await s.fail(e);
-        stoppedAt = "followup";
-        finalErr = friendlyZernioError(p.message);
-      }
-    }
-  }
-
   await updateLog(logId, {
     message_sent: matching.custom_message,
   });
@@ -726,7 +656,14 @@ async function handleCommentEvent({
   await incrementAutomationCounter(matching.id, primarySent ? "sent" : "failed");
 
   if (primarySent) {
-    await enrollDelayedMessage({ automation: matching, apiKey, accountId: settings.zernio_account_id, participantId: comment.fromId ?? '', contactId: rawPayload.sender?.contactId ?? rawPayload.conversation?.contactId, logger });
+    await enrollDelayedMessage({
+      automation: matching,
+      apiKey,
+      accountId: settings.zernio_account_id,
+      participantId: comment.fromId ?? "",
+      contactId: rawPayload.sender?.contactId ?? rawPayload.conversation?.contactId,
+      logger,
+    });
   }
 
   // outgoing webhook
@@ -770,25 +707,17 @@ async function handleCommentEvent({
     }
   }
 
-  const status: "sent" | "failed" =
-    primarySent && (!hasFollowup || followupSent) ? "sent" : "failed";
+  const status: "sent" | "failed" = primarySent ? "sent" : "failed";
   return finish(logger, logId, {
     status,
     stoppedAtStep: stoppedAt,
     error: finalErr,
     responseBody: {
       sent: primarySent,
-      followup_sent: followupSent,
       debug: {
         automation_id: matching.id,
         has_custom_message: !!matching.custom_message,
-        has_followup_message: !!matching.followup_message,
-        quick_replies_count: quickReplies.length,
-        buttons_count: buttons.length,
       },
     },
   });
 }
-
-// silencia importação não usada de parseZernioError se necessário
-void parseZernioError;

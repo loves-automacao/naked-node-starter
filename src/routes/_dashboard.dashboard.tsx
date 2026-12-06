@@ -27,7 +27,7 @@ function DashboardPage() {
   const stats = [
     { title: "DMs Enviadas", value: data ? String(data.total_sent) : "—", icon: Send },
     {
-      title: "Taxa de Sucesso",
+      title: "Taxa de Sucesso (30 dias)",
       value: data?.success_rate == null ? "—" : `${data.success_rate.toFixed(1)}%`,
       icon: TrendingUp,
     },

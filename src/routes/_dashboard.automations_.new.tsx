@@ -2,13 +2,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Link2, Loader2 } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createAutomation } from "@/lib/automations.functions";
-import { resolveInstagramMediaId } from "@/lib/instagram-post.functions";
+import { parsePostInput } from "@/lib/instagram-post";
 import { withAuthFetch } from "@/lib/server-fetch";
 import { AutomationForm, type AutomationFormValues } from "@/components/automation-form";
 
@@ -33,32 +33,33 @@ function NewAutomationPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const resolveM = useMutation({
-    mutationFn: (input: string) =>
-      withAuthFetch(() => resolveInstagramMediaId({ data: { input } })),
-    onSuccess: ({ mediaId }) => {
-      setInitialValues({
-        name: mediaId === "*" ? "Todos os posts" : `Post ${mediaId.slice(0, 8)}`,
-        instagram_post_id: mediaId,
-        instagram_post_type: "post",
-        custom_message: "",
-        followup_message: "Clica aqui pra receber 👇",
-        quick_replies: [],
-        buttons: [],
-        is_active: true,
-        keyword_filter_enabled: false,
-        keywords: "",
-        delay_min_seconds: 30,
-        delay_max_seconds: 60,
-        trigger_on_dm: false,
-      });
-      setStep("config");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
   function handleConfirmPost() {
-    resolveM.mutate(postInput);
+    const parsed = parsePostInput(postInput);
+    if (!parsed) {
+      toast.error(
+        "Formato inválido. Cole a URL do post (ex: instagram.com/p/Cxxxx), o ID numérico ou '*'.",
+      );
+      return;
+    }
+    // URL/shortcode é salvo como está: o webhook compara com o permalink do post,
+    // então não precisa consultar a Zernio (que só lista posts já comentados).
+    const postId = parsed.kind === "wildcard" ? "*" : parsed.value;
+    setInitialValues({
+      name: postId === "*" ? "Todos os posts" : `Post ${postId.slice(0, 11)}`,
+      instagram_post_id: postId,
+      instagram_post_type: "post",
+      custom_message: "",
+      followup_message: "Clica aqui pra receber 👇",
+      quick_replies: [],
+      buttons: [],
+      is_active: true,
+      keyword_filter_enabled: false,
+      keywords: "",
+      delay_min_seconds: 30,
+      delay_max_seconds: 60,
+      trigger_on_dm: false,
+    });
+    setStep("config");
   }
 
   return (
@@ -91,11 +92,8 @@ function NewAutomationPage() {
               </div>
             </div>
             <div className="flex justify-end">
-              <Button
-                onClick={handleConfirmPost}
-                disabled={!postInput.trim() || resolveM.isPending}
-              >
-                {resolveM.isPending ? <Loader2 className="size-4 animate-spin" /> : "Continuar"}
+              <Button onClick={handleConfirmPost} disabled={!postInput.trim()}>
+                Continuar
               </Button>
             </div>
           </CardContent>
