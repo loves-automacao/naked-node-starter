@@ -29,6 +29,7 @@ export type Database = {
           step: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           api_response?: Json | null
           api_status_code?: number | null
@@ -86,6 +87,7 @@ export type Database = {
           trigger_keyword: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           automation_id?: string | null
           comment_text?: string | null
@@ -134,7 +136,7 @@ export type Database = {
       }
       automations: {
         Row: {
-          buttons: Json
+          buttons: NonNullable<Json>
           created_at: string
           custom_message: string
           delay_max_seconds: number
@@ -151,7 +153,7 @@ export type Database = {
           keyword_filter_enabled: boolean
           keywords: string[]
           name: string
-          quick_replies: Json
+          quick_replies: NonNullable<Json>
           total_failed: number
           total_sent: number
           trigger_on_dm: boolean
@@ -159,8 +161,9 @@ export type Database = {
           user_id: string
           zernio_sequence_id: string | null
         }
+        ComputedFields: never
         Insert: {
-          buttons?: Json
+          buttons?: NonNullable<Json>
           created_at?: string
           custom_message?: string
           delay_max_seconds?: number
@@ -177,7 +180,7 @@ export type Database = {
           keyword_filter_enabled?: boolean
           keywords?: string[]
           name: string
-          quick_replies?: Json
+          quick_replies?: NonNullable<Json>
           total_failed?: number
           total_sent?: number
           trigger_on_dm?: boolean
@@ -186,7 +189,7 @@ export type Database = {
           zernio_sequence_id?: string | null
         }
         Update: {
-          buttons?: Json
+          buttons?: NonNullable<Json>
           created_at?: string
           custom_message?: string
           delay_max_seconds?: number
@@ -203,7 +206,7 @@ export type Database = {
           keyword_filter_enabled?: boolean
           keywords?: string[]
           name?: string
-          quick_replies?: Json
+          quick_replies?: NonNullable<Json>
           total_failed?: number
           total_sent?: number
           trigger_on_dm?: boolean
@@ -222,6 +225,7 @@ export type Database = {
           updated_at: string
           webhook_token: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -253,6 +257,7 @@ export type Database = {
           zernio_account_id: string | null
           zernio_api_key_encrypted: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           instagram_connected?: boolean
